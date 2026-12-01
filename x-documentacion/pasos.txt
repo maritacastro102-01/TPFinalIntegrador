@@ -1,0 +1,22 @@
+1===========
+node -v
+npm -v
+2==========
+npm init -y 
+npm install express sqlite3 cors
+npm install --save-dev nodemon
+
+npm init -y: Crea el archivo package.json con la configuración base del proyecto Node.js.
+express: Framework minimalista para crear el servidor HTTP y definir las rutas de la API REST (GET, POST).   
+consigna del TP final.docx
+
+sqlite3: Driver oficial para conectar Node.js con tu archivo de base de datos SQLite local y ejecutar consultas SQL.   
+consigna del TP final.docx
+
+cors: Middleware necesario para que tu frontend en React (que corre en otro puerto local, como http://localhost:5173) pueda hacer peticiones fetch o axios a tu backend (por ejemplo http://localhost:3000) sin que el navegador bloquee la solicitud por política de origen cruzado.
+nodemon (--save-dev): Herramienta de desarrollo que reinicia automáticamente el servidor cada vez que guardás cambios en server.js.
+
+3========
+npx nodemon server.js    aca lo arranco
+
+

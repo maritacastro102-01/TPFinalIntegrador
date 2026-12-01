@@ -1,0 +1,418 @@
+<?xml version="1.0" encoding="UTF-8"?><sqlb_project><db path="TiendaDeportes.db" readonly="0" foreign_keys="0" case_sensitive_like="0" temp_store="0" wal_autocheckpoint="1000" synchronous="2"/><attached/><window><main_tabs open="structure browser pragmas query" current="3"/></window><tab_structure><column_width id="0" width="300"/><column_width id="1" width="0"/><column_width id="2" width="100"/><column_width id="3" width="2835"/><column_width id="4" width="0"/><expanded_item id="0" parent="1"/><expanded_item id="1" parent="1"/><expanded_item id="2" parent="1"/><expanded_item id="3" parent="1"/></tab_structure><tab_browse><table title="tipo" custom_title="0" dock_id="2" table="4,4:maintipo"/><dock_state state="000000ff00000000fd0000000100000002000004000000032bfc0100000002fb000000160064006f0063006b00420072006f00770073006500310100000000000002370000000000000000fb000000160064006f0063006b00420072006f00770073006500320100000000000004000000010100ffffff000002ad0000000000000004000000040000000800000008fc00000000"/><default_encoding codec=""/><browse_table_settings><table schema="main" name="cliente" show_row_id="0" encoding="" plot_x_axis="" unlock_view_pk="_rowid_" freeze_columns="0"><sort/><column_widths><column index="1" value="66"/><column index="2" value="58"/><column index="3" value="60"/><column index="4" value="29"/><column index="5" value="33"/><column index="6" value="62"/><column index="7" value="67"/><column index="8" value="43"/><column index="9" value="72"/></column_widths><filter_values/><conditional_formats/><row_id_formats/><display_formats/><hidden_columns/><plot_y_axes/><global_filter/></table><table schema="main" name="tipo" show_row_id="0" encoding="" plot_x_axis="" unlock_view_pk="_rowid_" freeze_columns="0"><sort/><column_widths><column index="1" value="49"/></column_widths><filter_values/><conditional_formats/><row_id_formats/><display_formats/><hidden_columns/><plot_y_axes/><global_filter/></table><table schema="main" name="usuario" show_row_id="0" encoding="" plot_x_axis="" unlock_view_pk="_rowid_" freeze_columns="0"><sort/><column_widths><column index="1" value="70"/><column index="2" value="58"/><column index="3" value="60"/><column index="4" value="42"/><column index="5" value="46"/></column_widths><filter_values/><conditional_formats/><row_id_formats/><display_formats/><hidden_columns/><plot_y_axes/><global_filter/></table></browse_table_settings></tab_browse><tab_sql><sql name="SQL 1">PRAGMA foreign_keys = ON;
+
+-- rool
+CREATE TABLE roll (
+    idRoll INT AUTO_INCREMENT PRIMARY KEY,
+    descripcion VARCHAR(50) NOT NULL
+);
+
+-- usuario (aca el cascade hace que si borramos algo en la tabla se modifica en las demas
+CREATE TABLE usuario (
+    idUsuario INTEGER PRIMARY KEY AUTOINCREMENT,
+    nombre TEXT NOT NULL,
+    apellido TEXT NOT NULL,
+    clave TEXT NOT NULL DEFAULT '12345'
+        CHECK (LENGTH(clave) BETWEEN 5 AND 10),
+    idRoll INTEGER NOT NULL,
+    FOREIGN KEY (idRoll) REFERENCES roll(idRoll) ON DELETE RESTRICT ON UPDATE CASCADE
+);
+
+-- cliente
+CREATE TABLE cliente (
+    idCliente INT AUTO_INCREMENT PRIMARY KEY,
+    nombre VARCHAR(100) NOT NULL,
+    apellido VARCHAR(100) NOT NULL,
+    dni VARCHAR(20) UNIQUE NOT NULL,
+    cuit VARCHAR(20) UNIQUE,
+    telefono VARCHAR(30),
+    domicilio VARCHAR(200),
+    email VARCHAR(150) UNIQUE NOT NULL,
+    idUsuario INT NULL,
+    FOREIGN KEY (idUsuario) REFERENCES usuario(idUsuario) ON DELETE SET NULL ON UPDATE CASCADE
+);
+
+-- rubro
+CREATE TABLE rubro (
+    idRubro INT AUTO_INCREMENT PRIMARY KEY,
+    descripcion VARCHAR(100) NOT NULL
+);
+
+-- proveedor
+CREATE TABLE proveedor (
+    idProveedor INT AUTO_INCREMENT PRIMARY KEY,
+    nombre VARCHAR(100) NOT NULL,
+    apellido VARCHAR(100),
+    cuit VARCHAR(20) UNIQUE NOT NULL,
+    telefono VARCHAR(30),
+    domicilio VARCHAR(200),
+    idRubro INT NOT NULL,
+    FOREIGN KEY (idRubro) REFERENCES rubro(idRubro) ON DELETE RESTRICT ON UPDATE CASCADE
+);
+
+-- tipo 
+CREATE TABLE tipo (
+    idTipo INT AUTO_INCREMENT PRIMARY KEY,
+    descripcion VARCHAR(100) NOT NULL
+);
+
+-- producto
+CREATE TABLE producto (
+    idProducto INT AUTO_INCREMENT PRIMARY KEY,
+    nombreProducto VARCHAR(150) NOT NULL,
+    descripcion TEXT,
+    idTipo INT NOT NULL,
+    idProveedor INT NOT NULL,
+    FOREIGN KEY (idTipo) REFERENCES tipo(idTipo) ON DELETE RESTRICT ON UPDATE CASCADE,
+    FOREIGN KEY (idProveedor) REFERENCES proveedor(idProveedor) ON DELETE RESTRICT ON UPDATE CASCADE
+);
+
+-- 8. varianteProducto
+CREATE TABLE varianteProducto (
+    idVarianteProducto INT AUTO_INCREMENT PRIMARY KEY,
+    idProducto INT NOT NULL,
+    sku VARCHAR(50) UNIQUE NOT NULL,
+    color VARCHAR(50),
+    talle VARCHAR(20),
+    precio DECIMAL(12, 2) NOT NULL,
+    FOREIGN KEY (idProducto) REFERENCES producto(idProducto) ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+-- stock
+CREATE TABLE stock (
+    idStock INTEGER PRIMARY KEY AUTOINCREMENT,
+    idVarianteProducto INTEGER NOT NULL,
+    cantidad INTEGER NOT NULL DEFAULT 0,
+    fechaActualizacion TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    FOREIGN KEY (idVarianteProducto) REFERENCES varianteProducto(idVarianteProducto)
+        ON DELETE RESTRICT ON UPDATE CASCADE
+);
+
+-- sesion carrito
+CREATE TABLE sesionCarrito (
+    idSesionCarrito INT AUTO_INCREMENT PRIMARY KEY,
+    idCliente INT NOT NULL,
+    fechaCreacion DATETIME DEFAULT CURRENT_TIMESTAMP,
+    fechaActual DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    estado ENUM('activo', 'convertido', 'abandonado', 'cancelado') DEFAULT 'activo',
+    FOREIGN KEY (idCliente) REFERENCES cliente(idCliente) ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+-- detalle carrito
+CREATE TABLE detalleCarrito (
+    idDetalleCarrito INT AUTO_INCREMENT PRIMARY KEY,
+    idSesionCarrito INT NOT NULL,
+    idVarianteProducto INT NOT NULL,
+    cantidad INT NOT NULL CHECK (cantidad &gt; 0),
+    precioUnitario DECIMAL(12, 2) NOT NULL,
+    FOREIGN KEY (idSesionCarrito) REFERENCES sesionCarrito(idSesionCarrito) ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (idVarianteProducto) REFERENCES varianteProducto(idVarianteProducto) ON DELETE RESTRICT ON UPDATE CASCADE
+);
+
+-- factiura (cabecera)
+CREATE TABLE factura (
+    idFactura INT AUTO_INCREMENT PRIMARY KEY,
+    idCliente INT NOT NULL,
+    fecha DATETIME DEFAULT CURRENT_TIMESTAMP,
+    total DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+    estado ENUM('pendiente', 'pagada', 'cancelada', 'anulada') DEFAULT 'pendiente',
+    FOREIGN KEY (idCliente) REFERENCES cliente(idCliente) ON DELETE RESTRICT ON UPDATE CASCADE
+);
+
+-- detalle de la factura
+CREATE TABLE detalleFactura (
+    idDetalleFactura INT AUTO_INCREMENT PRIMARY KEY,
+    idFactura INT NOT NULL,
+    idVarianteProducto INT NOT NULL,
+    cantidad INT NOT NULL CHECK (cantidad &gt; 0),
+    precioUnitario DECIMAL(12, 2) NOT NULL,
+    FOREIGN KEY (idFactura) REFERENCES factura(idFactura) ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (idVarianteProducto) REFERENCES varianteProducto(idVarianteProducto) ON DELETE RESTRICT ON UPDATE CASCADE
+);
+
+
+--carga de datos en rubro
+IINSERT INTO rubro (descripcion) VALUES
+('Indumentaria Deportiva'),
+('Calzado y Accesorios Deportivos');
+
+--carga de datos en tipo
+(INSERT INTO tipo (descripcion) VALUES
+('Remera Deportiva'),
+('Short / Bermudas'),
+('Calza / Legging'),
+('Buzo / Campera');
+
+--carga de datos en prveedor
+IINSERT INTO proveedor (nombre, apellido, cuit, telefono, domicilio, idRubro) VALUES
+('Sportline', 'S.R.L.', '30-71543210-8', '11-4890-2211', 'Av. Córdoba 4120, CABA', 1),
+('RunPro', 'Distribuidora', '30-71888999-2', '11-5120-3344', 'Scalabrini Ortiz 1580, CABA', 2);
+
+--carga de datos en producto
+INSERT INTO producto (nombreProducto, descripcion, idTipo, idProveedor) VALUES
+('Remera Dry-Fit Training', 'Tela respirable de secado rápido para gimnasio y running', 1, 1),
+('Short Deportivo Con Bolsillos', 'Short liviano con cintura elastizada y cordón interno', 2, 1),
+('Calza Cintura Alta Compresión', 'Calza de sujeción media, ideal para yoga, funcional o gym', 3, 1),
+('Buzo Canguro Friza Deportiva', 'Buzo térmico con capucha y puños acanalados para pre/post entreno', 4, 2);
+
+--carga de datos en variante de producto
+IINSERT INTO varianteProducto (idProducto, sku, color, talle, precio) VALUES
+(1, 'REM-DRY-NEG-S', 'Negro', 'S', 18500.00),
+(1, 'REM-DRY-NEG-M', 'Negro', 'M', 18500.00),
+(1, 'REM-DRY-AZU-L', 'Azul Marino', 'L', 18500.00),
+(2, 'SHO-DEP-GRA-M', 'Grafito', 'M', 16000.00),
+(3, 'CAL-CMP-BOR-S', 'Bordo', 'S', 27500.00),
+(4, 'BUZ-CAN-GRI-XL', 'Gris Topo', 'XL', 39000.00);
+
+--carga de tados en stock
+INSERT INTO stock (idVarianteProducto, cantidad) VALUES (1, 15); -- Remera Dry-Fit Negro S
+INSERT INTO stock (idVarianteProducto, cantidad) VALUES (2, 20); -- Remera Dry-Fit Negro M
+INSERT INTO stock (idVarianteProducto, cantidad) VALUES (3, 12); -- Remera Dry-Fit Azul Marino L
+INSERT INTO stock (idVarianteProducto, cantidad) VALUES (4, 18); -- Short Deportivo Grafito M
+INSERT INTO stock (idVarianteProducto, cantidad) VALUES (5, 10); -- Calza Compresión Bordo S
+INSERT INTO stock (idVarianteProducto, cantidad) VALUES (6, 8);  -- Buzo Canguro Gris Topo XL
+
+-- consultas para visualizar lastablas
+
+SELECT * FROM rubro;
+SELECT * FROM tipo;
+SELECT * FROM proveedor;
+SELECT * FROM producto;
+SELECT * FROM varianteProducto;
+
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE IF NOT EXISTS ventas (
+    idVenta INTEGER PRIMARY KEY AUTOINCREMENT,
+    idCliente INTEGER NOT NULL,
+    idSesionCarrito INTEGER,
+    fecha TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    total NUMERIC NOT NULL CHECK (total &gt;= 0),
+    estado TEXT NOT NULL DEFAULT 'confirmada' CHECK (estado IN ('pendiente', 'confirmada', 'cancelada', 'anulada')),
+    FOREIGN KEY (idCliente) REFERENCES cliente(idCliente),
+    FOREIGN KEY (idSesionCarrito) REFERENCES sesionCarrito(idSesionCarrito)
+);
+
+CREATE TABLE IF NOT EXISTS detalleVenta (
+    idDetalleVenta INTEGER PRIMARY KEY AUTOINCREMENT,
+    idVenta INTEGER NOT NULL,
+    idProducto INTEGER NOT NULL,
+    idVarianteProducto INTEGER,
+    cantidad INTEGER NOT NULL CHECK (cantidad &gt; 0),
+    precioUnitario NUMERIC NOT NULL CHECK (precioUnitario &gt;= 0),
+    subtotal NUMERIC NOT NULL CHECK (subtotal &gt;= 0),
+    FOREIGN KEY (idVenta) REFERENCES ventas(idVenta) ON DELETE CASCADE,
+    FOREIGN KEY (idProducto) REFERENCES producto(idProducto),
+    FOREIGN KEY (idVarianteProducto) REFERENCES varianteProducto(idVarianteProducto)
+);
+
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE IF NOT EXISTS ventas (
+    idVenta INTEGER PRIMARY KEY AUTOINCREMENT,
+    idCliente INTEGER NOT NULL,
+    idSesionCarrito INTEGER,
+    fecha TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    total NUMERIC NOT NULL CHECK (total &gt;= 0),
+    estado TEXT NOT NULL DEFAULT 'confirmada' CHECK (estado IN ('pendiente', 'confirmada', 'cancelada', 'anulada')),
+    FOREIGN KEY (idCliente) REFERENCES cliente(idCliente),
+    FOREIGN KEY (idSesionCarrito) REFERENCES sesionCarrito(idSesionCarrito)
+);
+
+CREATE TABLE IF NOT EXISTS detalleVenta (
+    idDetalleVenta INTEGER PRIMARY KEY AUTOINCREMENT,
+    idVenta INTEGER NOT NULL,
+    idProducto INTEGER NOT NULL,
+    idVarianteProducto INTEGER,
+    cantidad INTEGER NOT NULL CHECK (cantidad &gt; 0),
+    precioUnitario NUMERIC NOT NULL CHECK (precioUnitario &gt;= 0),
+    subtotal NUMERIC NOT NULL CHECK (subtotal &gt;= 0),
+    FOREIGN KEY (idVenta) REFERENCES ventas(idVenta) ON DELETE CASCADE,
+    FOREIGN KEY (idProducto) REFERENCES producto(idProducto),
+    FOREIGN KEY (idVarianteProducto) REFERENCES varianteProducto(idVarianteProducto)
+);
+
+SELECT * FROM cliente;
+SELECT * FROM producto;
+SELECT * FROM varianteProducto;
+
+INSERT INTO cliente (nombre, apellido, dni, cuit, telefono, domicilio, email, idUsuario)
+VALUES
+  ('Lucía', 'Fernández', '30111222', '27301112224', '1155551111', 'Av. Corrientes 1234, CABA', 'lucia.fernandez@ejemplo.com', NULL),
+  ('Martín', 'Gómez', '28333444', '20283334449', '1155552222', 'Calle Falsa 456, CABA', 'martin.gomez@ejemplo.com', NULL);
+  
+  
+
+
+-- 1. Cargar al menos un rubro (necesario para proveedor)
+INSERT INTO rubro (descripcion)
+VALUES
+  ('Indumentaria Deportiva'),
+  ('Calzado Deportivo');
+
+-- 2. Cargar un proveedor (asumiendo que el rubro creado tiene idRubro = 1)
+INSERT INTO proveedor (nombre, apellido, cuit, telefono, domicilio, idRubro)
+VALUES ('Deportes Sur', 'SRL', '30711223349', '1144445555', 'Av. Rivadavia 4500, CABA', 1);
+
+-- 3. Cargar los tipos de producto (idTipo 1, 2 y 3)
+INSERT INTO tipo (descripcion)
+VALUES
+  ('Remera / Buzo'),
+  ('Short / Pantalón'),
+  ('Calzado');
+  
+  -- 1. Insertar los 4 productos principales
+INSERT INTO producto (nombreProducto, descripcion, idTipo, idProveedor)
+VALUES
+  ('Camiseta Deportiva Dri-Fit', 'Camiseta de alta respirabilidad ideal para entrenamiento intenso', 1, 1),
+  ('Short de Entrenamiento Pro', 'Short liviano con secado rápido y bolsillos con cierre', 2, 1),
+  ('Zapatillas Running Ultralight', 'Zapatillas de running con amortiguación reforzada y suela antideslizante', 3, 1),
+  ('Buzo Hoodie Oversize', 'Buzo frizado con capucha ajustarle y bolsillo canguro', 1, 1);
+
+-- 2. Insertar variantes para cada producto (asumiendo idProducto del 1 al 4)
+INSERT INTO varianteProducto (idProducto, sku, color, talle, precio)
+VALUES
+  -- Variantes del Producto 1 (Camiseta)
+  (1, 'CAM-DRI-NE-M', 'Negro', 'M', 25000.00),
+  (1, 'CAM-DRI-AZ-L', 'Azul', 'L', 25000.00),
+
+  -- Variantes del Producto 2 (Short)
+  (2, 'SHO-PRO-NE-L', 'Negro', 'L', 18500.00),
+
+  -- Variantes del Producto 3 (Zapatillas)
+  (3, 'ZAP-RUN-BL-41', 'Blanco', '41', 75000.00),
+
+  -- Variantes del Producto 4 (Buzo)
+  (4, 'BUZ-HOO-GR-XL', 'Gris', 'XL', 42000.00);
+
+-- 3. Cargar stock inicial para cada variante (idVarianteProducto del 1 al 5)
+INSERT INTO stock (idVarianteProducto, cantidad, fechaActualizacion)
+VALUES
+  (1, 15, datetime('now', 'localtime')),
+  (2, 10, datetime('now', 'localtime')),
+  (3, 20, datetime('now', 'localtime')),
+  (4, 8, datetime('now', 'localtime')),
+  (5, 12, datetime('now', 'localtime'));
+  
+  
+  SELECT * FROM rubro;
+  -- arrregalamos la tabla rubro
+  PRAGMA foreign_keys = OFF;
+
+DROP TABLE IF EXISTS rubro;
+
+CREATE TABLE rubro (
+    idRubro INTEGER PRIMARY KEY AUTOINCREMENT,
+    descripcion VARCHAR(100) NOT NULL
+);
+
+INSERT INTO rubro (descripcion)
+VALUES
+  ('Indumentaria Deportiva'),
+  ('Calzado y Accesorios Deportivos');
+
+PRAGMA foreign_keys = ON;
+
+  SELECT * FROM  producto;
+    SELECT * FROM  proveedor;
+	  SELECT * FROM  tipo;
+	  INSERT INTO proveedor (nombre, apellido, cuit, telefono, domicilio, idRubro)
+VALUES ('Deportes Sur', 'SRL', '30711223349', '1144445555', 'Av. Rivadavia 4500, CABA', 1);
+
+DROP TABLE IF EXISTS tipo;
+CREATE TABLE tipo (
+    idTipo INTEGER PRIMARY KEY AUTOINCREMENT,
+    descripcion VARCHAR(100) NOT NULL
+);
+
+INSERT INTO tipo (descripcion)
+VALUES
+  ('Remera / Buzo'),
+  ('Short / Pantalón'),
+  ('Calzado');
+
+DROP TABLE IF EXISTS proveedor;
+CREATE TABLE proveedor (
+    idProveedor INTEGER PRIMARY KEY AUTOINCREMENT,
+    nombre VARCHAR(100) NOT NULL,
+    apellido VARCHAR(100),
+    cuit VARCHAR(20) UNIQUE NOT NULL,
+    telefono VARCHAR(30),
+    domicilio VARCHAR(200),
+    idRubro INTEGER NOT NULL,
+    FOREIGN KEY (idRubro) REFERENCES rubro (idRubro) ON DELETE RESTRICT ON UPDATE CASCADE
+);
+
+INSERT INTO proveedor (nombre, apellido, cuit, telefono, domicilio, idRubro)
+VALUES ('Deportes Sur', 'SRL', '30711223349', '1144445555', 'Av. Rivadavia 4500, CABA', 1);
+
+INSERT INTO producto (nombreProducto, descripcion, idTipo, idProveedor)
+VALUES
+  ('Camiseta Deportiva Dri-Fit', 'Camiseta de alta respirabilidad ideal para entrenamiento intenso', 1, 1),
+  ('Short de Entrenamiento Pro', 'Short liviano con secado rápido y bolsillos con cierre', 2, 1),
+  ('Zapatillas Running Ultralight', 'Zapatillas de running con amortiguación reforzada y suela antideslizante', 3, 1),
+  ('Buzo Hoodie Oversize', 'Buzo frizado con capucha ajustable y bolsillo canguro', 1, 1);
+  
+  
+	SELECT COUNT(*) FROM producto;
+	
+	SELECT * FROM producto;
+	
+	PRAGMA foreign_keys = OFF;
+
+DROP TABLE IF EXISTS producto;
+
+CREATE TABLE producto (
+    idProducto INTEGER PRIMARY KEY AUTOINCREMENT,
+    nombreProducto VARCHAR(120) NOT NULL,
+    descripcion TEXT,
+    idTipo INTEGER NOT NULL,
+    idProveedor INTEGER NOT NULL,
+    FOREIGN KEY (idTipo) REFERENCES tipo (idTipo) ON DELETE RESTRICT ON UPDATE CASCADE,
+    FOREIGN KEY (idProveedor) REFERENCES proveedor (idProveedor) ON DELETE RESTRICT ON UPDATE CASCADE
+);
+
+INSERT INTO producto (nombreProducto, descripcion, idTipo, idProveedor)
+VALUES
+  ('Camiseta Deportiva Dri-Fit', 'Camiseta de alta respirabilidad ideal para entrenamiento intenso', 1, 1),
+  ('Short de Entrenamiento Pro', 'Short liviano con secado rápido y bolsillos con cierre', 2, 1),
+  ('Zapatillas Running Ultralight', 'Zapatillas de running con amortiguación reforzada y suela antideslizante', 3, 1),
+  ('Buzo Hoodie Oversize', 'Buzo frizado con capucha ajustable y bolsillo canguro', 1, 1);
+
+PRAGMA foreign_keys = ON;
+
+
+	SELECT * FROM varianteProducto;
+	
+	PRAGMA foreign_keys = OFF;
+
+DROP TABLE IF EXISTS varianteProducto;
+
+CREATE TABLE varianteProducto (
+    idVarianteProducto INTEGER PRIMARY KEY AUTOINCREMENT,
+    idProducto INTEGER NOT NULL,
+    sku VARCHAR(50) UNIQUE NOT NULL,
+    color VARCHAR(50) NOT NULL,
+    talle VARCHAR(20) NOT NULL,
+    precio DECIMAL(10, 2) NOT NULL,
+    FOREIGN KEY (idProducto) REFERENCES producto (idProducto) ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+INSERT INTO varianteProducto (idProducto, sku, color, talle, precio)
+VALUES
+  -- Producto 1: Camiseta Deportiva Dri-Fit
+  (1, 'CAM-DRI-NEG-M', 'Negro', 'M', 28500.00),
+  (1, 'CAM-DRI-BLA-L', 'Blanco', 'L', 28500.00),
+
+  -- Producto 2: Short de Entrenamiento Pro
+  (2, 'SHO-PRO-AZU-M', 'Azul Marino', 'M', 24000.00),
+  (2, 'SHO-PRO-GRI-L', 'Gris', 'L', 24000.00),
+
+  -- Producto 3: Zapatillas Running Ultralight
+  (3, 'ZAP-RUN-NEG-41', 'Negro', '41', 89000.00),
+  (3, 'ZAP-RUN-ROJ-42', 'Rojo', '42', 89000.00),
+
+  -- Producto 4: Buzo Hoodie Oversize
+  (4, 'BUZ-HOO-GRI-M', 'Gris Melange', 'M', 46500.00),
+  (4, 'BUZ-HOO-NEG-XL', 'Negro', 'XL', 46500.00);
+
+PRAGMA foreign_keys = ON;</sql><current_tab id="0"/></tab_sql></sqlb_project>
