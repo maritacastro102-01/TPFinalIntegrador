@@ -90,12 +90,11 @@ button { cursor: pointer; border: none; }
   overflow: hidden;
   box-shadow: 0 4px 18px #14213d12;
 }
-.product-image {
-  height: 155px;
-  background: #e9eef6;
-  display: grid;
-  place-items: center;
-  font-size: 75px;
+.product-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 10px;
 }
 .product-info { padding: 18px; }
 .product-info small { color: #64748b; }
