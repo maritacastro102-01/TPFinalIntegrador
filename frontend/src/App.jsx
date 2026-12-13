@@ -3,28 +3,23 @@ import './index.css'
 
 const API_URL = 'http://localhost:3000/api'
 
-//guardan los productos agrupados, la variante elegida por producto (variantesSeleccionadas), 
-// los ítems del carrito, el texto de busqueda, 
-// si el panel lateral del carrito está abierto (mostrarCarrito), 
-// el idCliente, los estados de carga/envío (cargando, comprando) 
-// y los mensajes de éxito o error
 function App() {
   const [productos, setProductos] = useState([])
   const [variantesSeleccionadas, setVariantesSeleccionadas] = useState({})
   const [carrito, setCarrito] = useState([])
   const [busqueda, setBusqueda] = useState('')
   const [mostrarCarrito, setMostrarCarrito] = useState(false)
-  const [idCliente, setIdCliente] = useState('1')
+
+  // Clientes traídos desde SQLite y cliente elegido en el paso de confirmación
+  const [clientes, setClientes] = useState([])
+  const [idCliente, setIdCliente] = useState('')
+  const [pasoConfirmacion, setPasoConfirmacion] = useState(false)
+
   const [cargando, setCargando] = useState(true)
   const [comprando, setComprando] = useState(false)
   const [mensaje, setMensaje] = useState('')
   const [error, setError] = useState('')
 
-  //cargarProductos:
-  //hace un fetch a http://localhost:3000/api/productos. 
-  // Como SQLite devuelve una fila por cada variante asociada al producto, 
-  // el .reduce() agrupa las filas por idProducto para tener una sola tarjeta 
-  // por producto con su arreglo variantes adentro.
   const cargarProductos = async () => {
     try {
       setError('')
@@ -84,8 +79,24 @@ function App() {
     }
   }
 
+  const cargarClientes = async () => {
+    try {
+      const res = await fetch(`${API_URL}/clientes`)
+      const data = await res.json()
+      if (res.ok && Array.isArray(data)) {
+        setClientes(data)
+        if (data.length > 0 && !idCliente) {
+          setIdCliente(String(data[0].idCliente))
+        }
+      }
+    } catch {
+      // Si falla la carga de clientes, se mostrará aviso al intentar confirmar
+    }
+  }
+
   useEffect(() => {
     cargarProductos()
+    cargarClientes()
   }, [])
 
   const obtenerVarianteActiva = (producto) => {
@@ -107,6 +118,7 @@ function App() {
   const agregar = (producto) => {
     setMensaje('')
     setError('')
+    setPasoConfirmacion(false)
 
     const variante = obtenerVarianteActiva(producto)
     if (!variante || variante.stock <= 0) {
@@ -169,13 +181,29 @@ function App() {
     )
   }
 
-  const confirmarCompra = async () => {
+  // Paso 1 al tocar "Confirmar compra": abre selección de cliente + resumen + verificación
+  const abrirConfirmacion = async () => {
+    setMensaje('')
+    setError('')
+    if (carrito.length === 0) return
+
+    if (clientes.length === 0) {
+      await cargarClientes()
+    }
+    if (!idCliente && clientes.length > 0) {
+      setIdCliente(String(clientes[0].idCliente))
+    }
+    setPasoConfirmacion(true)
+  }
+
+  // Paso 2: envía la compra al backend y asienta en `ventas` y `detalleVenta`
+  const ejecutarCompraFinal = async () => {
     setMensaje('')
     setError('')
 
     const clienteNum = Number(idCliente)
     if (!Number.isInteger(clienteNum) || clienteNum <= 0) {
-      setError('Ingresá un ID de cliente válido.')
+      setError('Seleccioná un cliente de la lista.')
       return
     }
 
@@ -200,13 +228,22 @@ function App() {
         throw new Error(data.error || 'No se pudo completar la compra')
       }
 
+      const clienteElegido = clientes.find(c => Number(c.idCliente) === clienteNum)
+      const nombreCliente = clienteElegido
+        ? `${clienteElegido.nombre} ${clienteElegido.apellido}`
+        : `Cliente #${clienteNum}`
+
       setMensaje(
-        `¡Compra #${data.idVenta} confirmada! Total: ${Number(data.total).toLocaleString(
-          'es-AR',
-          { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }
-        )}`
+        `¡Compra #${data.idVenta} registrada en ventas para ${nombreCliente}! Total: ${Number(
+          data.total
+        ).toLocaleString('es-AR', {
+          style: 'currency',
+          currency: 'ARS',
+          maximumFractionDigits: 0
+        })}`
       )
       setCarrito([])
+      setPasoConfirmacion(false)
       await cargarProductos()
     } catch (err) {
       setError(err.message || 'Error al registrar la compra')
@@ -217,11 +254,17 @@ function App() {
 
   const total = carrito.reduce((suma, item) => suma + item.precio * item.cantidad, 0)
   const cantidadTotal = carrito.reduce((suma, item) => suma + item.cantidad, 0)
+  const clienteSeleccionado = clientes.find(c => String(c.idCliente) === String(idCliente))
 
   const filtrados = productos.filter(p =>
     p.nombre.toLowerCase().includes(busqueda.toLowerCase()) ||
     p.categoria.toLowerCase().includes(busqueda.toLowerCase())
   )
+
+  const cerrarPanelCarrito = () => {
+    setMostrarCarrito(false)
+    setPasoConfirmacion(false)
+  }
 
   return (
     <>
@@ -373,30 +416,19 @@ function App() {
       </footer>
 
       {mostrarCarrito && (
-        <div className="cart-overlay" onClick={() => setMostrarCarrito(false)}>
+        <div className="cart-overlay" onClick={cerrarPanelCarrito}>
           <section
             className="cart-section"
             onClick={e => e.stopPropagation()}
           >
             <button
               className="close-cart"
-              onClick={() => setMostrarCarrito(false)}
+              onClick={cerrarPanelCarrito}
             >
               ✕
             </button>
 
             <h2>🛒 Tu carrito</h2>
-
-            <label style={{ display: 'block', marginBottom: '14px', fontSize: '14px' }}>
-              ID Cliente:
-              <input
-                type="number"
-                min="1"
-                value={idCliente}
-                onChange={e => setIdCliente(e.target.value)}
-                style={{ marginLeft: '8px', width: '80px', padding: '6px' }}
-              />
-            </label>
 
             {error && <p style={{ color: '#b91c1c', fontWeight: 700, fontSize: '14px' }}>{error}</p>}
             {mensaje && <p style={{ color: '#15803d', fontWeight: 700, fontSize: '14px' }}>{mensaje}</p>}
@@ -450,13 +482,107 @@ function App() {
               })}
             </h3>
 
-            <button
-              className="add-button"
-              disabled={!carrito.length || comprando}
-              onClick={confirmarCompra}
-            >
-              {comprando ? 'Confirmando...' : 'Confirmar compra'}
-            </button>
+            {!pasoConfirmacion ? (
+              <button
+                className="add-button"
+                disabled={!carrito.length || comprando}
+                onClick={abrirConfirmacion}
+              >
+                Confirmar compra
+              </button>
+            ) : (
+              <div
+                style={{
+                  marginTop: '14px',
+                  padding: '14px',
+                  borderRadius: '10px',
+                  background: '#f8fafc',
+                  border: '1px solid #cbd5e1'
+                }}
+              >
+                <h4 style={{ margin: '0 0 10px 0' }}>Verificar cliente y compra</h4>
+
+                <label style={{ display: 'block', marginBottom: '12px', fontSize: '14px', fontWeight: 600 }}>
+                  Seleccioná el cliente:
+                  <select
+                    value={idCliente}
+                    onChange={e => setIdCliente(e.target.value)}
+                    style={{
+                      display: 'block',
+                      width: '100%',
+                      marginTop: '6px',
+                      padding: '8px',
+                      borderRadius: '6px',
+                      border: '1px solid #94a3b8',
+                      background: '#fff'
+                    }}
+                  >
+                    {clientes.map(c => (
+                      <option key={c.idCliente} value={c.idCliente}>
+                        #{c.idCliente} — {c.nombre} {c.apellido} {c.dni ? `(DNI ${c.dni})` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <div style={{ fontSize: '13px', marginBottom: '12px', color: '#334155' }}>
+                  <strong>Detalle de lo que va a comprar:</strong>
+                  <ul style={{ margin: '6px 0 0 18px', padding: 0 }}>
+                    {carrito.map(item => (
+                      <li key={item.idVarianteProducto}>
+                        {item.cantidad} × {item.nombre}
+                        {item.detalleVariante ? ` (${item.detalleVariante})` : ''} —{' '}
+                        <strong>
+                          {(item.precio * item.cantidad).toLocaleString('es-AR', {
+                            style: 'currency',
+                            currency: 'ARS',
+                            maximumFractionDigits: 0
+                          })}
+                        </strong>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <p style={{ margin: '0 0 12px 0', fontSize: '14px', fontWeight: 700, color: '#0f172a' }}>
+                  ¿Está segura esta persona (
+                  {clienteSeleccionado
+                    ? `${clienteSeleccionado.nombre} ${clienteSeleccionado.apellido}`
+                    : `Cliente #${idCliente}`}
+                  ) de realizar esta compra por{' '}
+                  {total.toLocaleString('es-AR', {
+                    style: 'currency',
+                    currency: 'ARS',
+                    maximumFractionDigits: 0
+                  })}
+                  ?
+                </p>
+
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <button
+                    className="add-button"
+                    disabled={comprando}
+                    onClick={ejecutarCompraFinal}
+                  >
+                    {comprando ? 'Asentando venta...' : 'Sí, confirmar y registrar venta'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={comprando}
+                    onClick={() => setPasoConfirmacion(false)}
+                    style={{
+                      padding: '10px 14px',
+                      borderRadius: '8px',
+                      border: '1px solid #cbd5e1',
+                      background: '#fff',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    Volver
+                  </button>
+                </div>
+              </div>
+            )}
           </section>
         </div>
       )}
