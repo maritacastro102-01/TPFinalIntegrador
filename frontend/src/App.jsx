@@ -397,9 +397,55 @@ function App() {
           )}
         </section>
 
-        <section className="about" id="nosotros">
+       {/*  <section className="about" id="nosotros">
           <h2>Más que una tienda, una pasión.</h2>
           <p>En Mundo Virtual creemos que cada objetivo comienza con las herramientas adecuadas. Encontrá todo para tu actividad deportiva.</p>
+        </section> */}
+        <section className="about" id="nosotros">
+          <p className="eyebrow">CONOCENOS</p>
+          <h2>Más que una tienda, una pasión.</h2>
+          <p className="about-intro">
+            En Mundo Virtual creemos que cada objetivo comienza con las herramientas adecuadas.
+            Acompañamos a deportistas amateur y profesionales con equipamiento confiable y atención cercana.
+          </p>
+
+          <div className="about-grid">
+            <article className="about-card">
+              <h3>📖 Nuestra Historia</h3>
+              <p>
+                Nacimos en 2018 como un pequeño emprendimiento barrial impulsado por amantes del running
+                y el entrenamiento funcional. Con el tiempo crecimos gracias a la confianza de nuestra
+                comunidad y sumamos venta online para llegar a deportistas de todo el país.
+              </p>
+            </article>
+
+            <article className="about-card">
+              <h3>🎯 Nuestra Misión</h3>
+              <p>
+                Brindar indumentaria, calzado y accesorios deportivos de primera calidad a precios
+                accesibles, asesorando a cada cliente para que encuentre exactamente lo que necesita
+                según su disciplina y nivel.
+              </p>
+            </article>
+
+            <article className="about-card">
+              <h3>🚀 Nuestras Metas</h3>
+              <ul>
+                <li>Ampliar nuestro catálogo con líneas sustentables y tecnología deportiva.</li>
+                <li>Garantizar entregas rápidas en todo el territorio nacional.</li>
+                <li>Fomentar el deporte comunitario apoyando carreras y clubes locales.</li>
+              </ul>
+            </article>
+
+            <article className="about-card about-card--full">
+              <h3>📍 Nuestras Sucursales</h3>
+              <ul>
+                <li><strong>Casa Central – CABA:</strong> Av. Corrientes 2450, Balvanera (Lun a Sáb de 9 a 20 hs).</li>
+                <li><strong>Sucursal Zona Norte:</strong> Av. Santa Fe 1420, Martínez (Lun a Sáb de 10 a 20 hs).</li>
+                <li><strong>Sucursal Córdoba Capital:</strong> Av. Colón 780, Centro (Lun a Sáb de 9:30 a 19:30 hs).</li>
+              </ul>
+            </article>
+          </div>
         </section>
 
         <section className="contact" id="contacto">
